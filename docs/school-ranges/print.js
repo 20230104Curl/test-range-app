@@ -4,18 +4,18 @@
   const C = RangeCore;
   const reportStyle = `
     *{box-sizing:border-box}html{color:#162b32;background:#fff;font-family:'Yu Gothic','Meiryo',sans-serif}
-    body{margin:0;font-size:11pt;line-height:1.75}h1,p{margin:0}h1{font-size:22pt;line-height:1.4;letter-spacing:.03em}
-    .report-head{border-bottom:2px solid #263f43;padding-bottom:5mm;margin-bottom:5mm;break-inside:avoid}
-    .eyebrow{font-size:10pt;font-weight:bold;letter-spacing:.08em;margin-bottom:2mm}.filters{font-size:12pt;font-weight:bold;margin-top:3mm}
-    .meta{font-size:9pt;color:#47585d;margin-top:1.5mm}.notice{border:1px solid #777;padding:2mm 3mm;margin:4mm 0;font-size:10pt}
-    .source-note{font-size:9pt;margin:3mm 0 5mm}.report-table{border-collapse:collapse;width:100%;table-layout:fixed;margin:0 0 6mm}
-    .report-table col:first-child{width:34mm}thead{display:table-header-group}th,td{border:1px solid #748086;padding:3mm;vertical-align:top}
-    .school-head{text-align:left;border:0;border-bottom:2px solid #263f43;padding:0 0 2mm}.school-head h2{font-size:16pt;margin:0;line-height:1.5}
-    .school-meta{font-size:10pt;font-weight:normal;display:block;margin-top:1mm}.column-head th{text-align:left;background:#f1f3f3;font-size:10pt;padding:2mm 3mm}
-    .subject{text-align:left;font-size:12pt}.exam-date{display:block;font-size:10pt;font-weight:normal;margin-top:2mm;white-space:normal}
-    .range,.points-text{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}.points{border-top:1px dotted #9ba5a9;margin-top:3mm;padding-top:2mm;font-size:10pt}
-    .points-label{font-weight:bold;margin-bottom:1mm}.empty{padding:10mm 0;text-align:center;border:1px dashed #9ba5a9}
-    @media screen{body{padding:24px;max-width:var(--preview-width,210mm);margin:auto}.report-table{background:#fff}}
+    body{margin:0;font-size:10pt;line-height:1.35}h1,p{margin:0}h1{font-size:15pt;line-height:1.2;white-space:nowrap}
+    .report-head{border-bottom:1.5px solid #263f43;padding-bottom:1.5mm;margin-bottom:1.5mm;break-inside:avoid}
+    .report-title-line{display:flex;align-items:baseline;flex-wrap:wrap;gap:1mm 4mm}.filters{font-size:10pt;font-weight:bold}
+    .report-meta{display:flex;flex-wrap:wrap;gap:.5mm 3mm;margin-top:1mm}.meta{font-size:8pt;color:#47585d}.notice{border:1px solid #777;padding:1mm 2mm;margin:1.5mm 0;font-size:9pt}
+    .source-note{font-size:8pt;margin:1mm 0 2mm}.report-table{border-collapse:collapse;width:100%;table-layout:fixed;margin:0 0 2.5mm}
+    .report-table col:first-child{width:28mm}thead{display:table-header-group}th,td{border:1px solid #748086;padding:1.3mm 2mm;vertical-align:top}
+    .school-head{text-align:left;border:0;border-bottom:1.5px solid #263f43;padding:0 0 1mm}.school-head h2{display:inline;font-size:11.5pt;margin:0;line-height:1.35}
+    .school-meta{font-size:8.5pt;font-weight:normal;display:inline;margin-left:3mm}.column-head th{text-align:left;background:#f1f3f3;font-size:8pt;padding:.7mm 2mm}
+    .subject{text-align:left;font-size:10pt}.exam-date{display:block;font-size:8.5pt;font-weight:normal;margin-top:.7mm;white-space:normal}
+    .range,.points-text{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}.points{border-top:1px dotted #9ba5a9;margin-top:1mm;padding-top:1mm;font-size:9pt}
+    .points-label{font-weight:bold}.empty{padding:5mm 0;text-align:center;border:1px dashed #9ba5a9}
+    @media screen{body{padding:12px;max-width:var(--preview-width,210mm);margin:auto}.report-table{background:#fff}}
     @media print{html,body{background:#fff}body{padding:0;max-width:none}thead{break-inside:avoid;break-after:avoid}tr{break-inside:auto}th,td{overflow:visible}.column-head th{background:#f1f3f3;print-color-adjust:exact}}
   `;
   function el(doc, tag, content, cls) {
@@ -44,15 +44,17 @@
     doc.head.replaceChildren();
     const charset = el(doc, 'meta'); charset.setAttribute('charset', 'utf-8');
     const viewport = el(doc, 'meta'); viewport.name = 'viewport'; viewport.content = 'width=device-width,initial-scale=1';
-    const style = el(doc, 'style', reportStyle + '\n@page{size:A4 ' + options.orientation + ';margin:12mm 12mm 14mm 16mm}');
+    const style = el(doc, 'style', reportStyle + '\n@page{size:A4 ' + options.orientation + ';margin:6mm 7mm}');
     doc.head.append(charset, viewport, el(doc, 'title', context.campus + '_中' + context.grade + '_' + subjectName + '_' + period + '_' + context.today), style);
     doc.documentElement.style.setProperty('--preview-width', options.orientation === 'landscape' ? '297mm' : '210mm');
     doc.body.replaceChildren();
     const header = el(doc, 'header', undefined, 'report-head');
-    header.append(el(doc, 'p', context.campus + ' / ' + C.yearOf(context.today) + '年度', 'eyebrow'), el(doc, 'h1', 'テスト範囲一覧'));
-    header.append(el(doc, 'p', '中学' + context.grade + '年　' + subjectName + '　｜　' + period, 'filters'));
-    header.append(el(doc, 'p', (context.school || 'すべての学校') + '　・　' + schools.size + '校 / ' + rows.length + '教科分', 'meta'));
-    header.append(el(doc, 'p', '表示基準日：' + context.today.replaceAll('-', '/') + '　出力：' + new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()) + '（日本時間）', 'meta'));
+    const titleLine = el(doc, 'div', undefined, 'report-title-line');
+    titleLine.append(el(doc, 'h1', 'テスト範囲一覧'), el(doc, 'p', context.campus + '　中学' + context.grade + '年　' + subjectName + '　｜　' + period, 'filters'));
+    const metadata = el(doc, 'div', undefined, 'report-meta');
+    metadata.append(el(doc, 'p', C.yearOf(context.today) + '年度　' + (context.school || 'すべての学校') + '　' + schools.size + '校 / ' + rows.length + '教科分', 'meta'));
+    metadata.append(el(doc, 'p', '表示基準日：' + context.today.replaceAll('-', '/') + '　出力：' + new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()) + '（日本時間）', 'meta'));
+    header.append(titleLine, metadata);
     doc.body.append(header);
     if (context.local || !context.connected) doc.body.append(el(doc, 'p', context.local ? '確認用データの出力です。共有データとの一致を確認してください。' : '共有保存に未接続です。画面に読み込み済みのデータを出力しています。', 'notice'));
     doc.body.append(el(doc, 'p', '読み取れなかった箇所は「不明」と表示しています。不明な箇所や詳細は原本を確認してください。', 'source-note'));
@@ -77,7 +79,7 @@
         const range = el(doc, 'td'); range.append(el(doc, 'p', C.displayRange(row.subject), 'range'));
         if (row.subject.points) {
           const points = el(doc, 'div', undefined, 'points');
-          points.append(el(doc, 'p', '学校が示した学習のポイント', 'points-label'), el(doc, 'p', row.subject.points, 'points-text'));
+          points.append(el(doc, 'span', '学校の学習ポイント：', 'points-label'), el(doc, 'span', row.subject.points, 'points-text'));
           range.append(points);
         }
         tr.append(subject, range); body.append(tr);

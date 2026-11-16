@@ -71,6 +71,7 @@
     else if(state.local)status.append(text('span','確認用データを表示中。変更はまだ共有されません。JSONに保存して残すか、共有保存に接続してください。'));
     else {status.append(text('span','共有データに接続していません。接続設定を確認してください。')); const b=text('button','初回設定の手順');b.onclick=()=>window.open('setup.html','_blank','noopener');status.append(b);}
     $('exportButton').hidden=!visibleTests().length;$('newButton').disabled=!state.connected||!state.campusReady;
+    $('printButton').disabled=!state.campusReady||!visibleTests().some(t=>t.grade===state.grade&&t.year===C.yearOf(state.today));
     $('today').textContent=state.today.replaceAll('-',' / ');$('year').textContent='日本時間 · '+C.yearOf(state.today)+'年度';
   }
   function renderSchools(){const previous=state.school;const schools=[...new Set(visibleTests().filter(t=>t.grade===state.grade&&t.year===C.yearOf(state.today)).map(t=>t.school))].sort((a,b)=>a.localeCompare(b,'ja'));$('school').replaceChildren(new Option('すべての学校',''),...schools.map(s=>new Option(s,s)));state.school=schools.includes(previous)?previous:'';$('school').value=state.school;}
@@ -102,6 +103,7 @@
     catch(e){$('editorError').textContent=e.message;if(e.code==='CONFLICT'){$('editorError').append(document.createTextNode('\n入力内容はこの画面に残っています。「JSONに退避」を押してから最新の共有データと照合してください。'));const backup=text('button','JSONに退避','quiet');backup.type='button';backup.onclick=()=>download(t);$('editorError').append(backup);}else if(e.code&&!['UNCERTAIN_WRITE','SERVER_ERROR','BUSY'].includes(e.code))delete state.edit.pendingRequestId;}
     finally{state.busy=false;$('publishButton').disabled=false;}}
   function download(extra){const tests=visibleTests().map(t=>extra&&t.id===extra.id?extra:t);if(extra&&!tests.some(t=>t.id===extra.id))tests.push(extra);const campus=state.campuses[state.campus]||'未選択';const blob=new Blob([JSON.stringify({schemaVersion:1,campusId:state.campus,campus,preparedAt:state.today,tests},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=campus+'_テスト範囲_確認用.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);}
+  $('printButton').onclick=()=>window.RangePrint.open({campus:state.campuses[state.campus],grade:state.grade,subject:state.subject,school:state.school,today:state.today,tests:visibleTests(),local:state.local,connected:state.connected});
   async function loadOriginal(){const src=state.edit?.source;if(!src?.fileId)return;if(!state.connected){$('sourcePreview').replaceChildren(text('p','未接続のため「Driveで開く」から原本をご確認ください。'));return;}$('loadOriginal').disabled=true;$('sourcePreview').replaceChildren(text('p','原本を読み込んでいます…'));try{const r=await api('original',{fileId:src.fileId});const bytes=Uint8Array.from(atob(r.base64),c=>c.charCodeAt(0));if(state.originalUrl)URL.revokeObjectURL(state.originalUrl);state.originalUrl=URL.createObjectURL(new Blob([bytes],{type:r.mime}));const e=document.createElement(r.mime==='application/pdf'?'iframe':'img');if(e.tagName==='IFRAME'){e.title='範囲表の原本';e.src=state.originalUrl+'#page='+src.page;}else{e.alt='範囲表の原本';e.src=state.originalUrl;}$('sourcePreview').replaceChildren(e);}catch(e){$('sourcePreview').replaceChildren(text('p',e.message+' 「Driveで開く」からも確認できます。'));}finally{$('loadOriginal').disabled=false;}}
   $('school').onchange=e=>{state.school=e.target.value;renderList($('cards'),state.mode);if(state.previous)renderList($('previousCards'),'previous');};$('previousButton').onclick=()=>{state.previous=!state.previous;$('previousContent').hidden=!state.previous;$('previousButton').textContent=state.previous?'前回のテスト範囲を閉じる':'前回のテスト範囲を見る';if(state.previous)renderList($('previousCards'),'previous');};
   $('connectionButton').onclick=()=>{$('apiUrl').value=state.api;$('connectionError').textContent='';$('connectionDialog').showModal();};
@@ -115,4 +117,5 @@
   if(window.RANGE_TRIAL_DATA){state.tests=C.importData(window.RANGE_TRIAL_DATA);state.local=true;state.mode='upcoming';}
   render();loadCampuses();if(state.api)refresh(true);
 })();
+
 

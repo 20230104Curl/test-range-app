@@ -5,6 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
   const SUBJECTS = {english:'英語',math:'数学',japanese:'国語',science:'理科',social:'社会'};
+  const EXAM_PERIODS = Object.freeze({yearEnd:'3学期 学年末',term2Final:'2学期 期末',other:'その他のテスト'});
   function todayJst(now) {
     return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(now || new Date());
   }
@@ -41,16 +42,32 @@
   }
   function displayRange(subject) { return subject.noRange&&!subject.range?.trim()?'原本に範囲の記載なし':scopeText(subject.range); }
   function sortCards(a,b) { return (validDate(a.subject.date)?a.subject.date:'9999').localeCompare(validDate(b.subject.date)?b.subject.date:'9999') || (a.test.kana||a.test.school).localeCompare(b.test.kana||b.test.school,'ja') || a.test.id.localeCompare(b.test.id); }
+  function examPeriod(test) {
+    const name=test.testName.normalize('NFKC').replace(/\s/g,'').toUpperCase();
+    if (/中間|実力|模試|診断/.test(name)) return 'other';
+    if (/学年末|年度末|後期期末|3学期/.test(name)) return 'yearEnd';
+    if (/2学期/.test(name)) return 'term2Final';
+    if (/1学期|前期|後期/.test(name)) return 'other';
+
+    // Some schools number their regular exams without putting the term in the title.
+    const numbered=/^(?:第[0-9]+回(?:定期)?(?:テスト|考査)|(?:定期)?(?:テスト|考査)(?:第)?(?:[0-9]+|[IVX]+)回?)$/.test(name);
+    if (!numbered) return 'other';
+    const months=Object.values(test.subjects)
+      .map(subject=>subject.date)
+      .filter(validDate)
+      .map(date=>Number(date.slice(5,7)));
+    if (months.length && months.every(month=>month>=11)) return 'term2Final';
+    if (months.length && months.every(month=>month<=3)) return 'yearEnd';
+    return 'other';
+  }
   function select(tests, opts) {
-    const {grade,subject,school='',mode='upcoming',today=todayJst()}=opts;
+    const {grade,subject,school='',period='yearEnd',today=todayJst()}=opts;
     if (![1,2,3].includes(grade) || !Object.hasOwn(SUBJECTS,subject)) return [];
-    const rows=tests.filter(t=>t.year===yearOf(today)&&t.grade===grade&&(!school||t.school===school)&&t.subjects[subject])
-      .map(t=>({test:t,subject:t.subjects[subject]}));
     // Legacy draft/published flags remain readable; neither flag is an approval gate.
-    if(mode!=='previous') return rows.filter(r=>!validDate(r.subject.date)||r.subject.date>=today).sort(sortCards);
-    const latest=new Map();
-    rows.filter(r=>validDate(r.subject.date)&&r.subject.date<today).forEach(r=>{const old=latest.get(r.test.school);if(!old||sortCards(old,r)<0)latest.set(r.test.school,r);});
-    return [...latest.values()].sort(sortCards);
+    const year=yearOf(today);
+    return tests.filter(t=>t.year===year&&t.grade===grade&&(!school||t.school===school)&&t.subjects[subject]&&examPeriod(t)===period)
+      .map(t=>({test:t,subject:t.subjects[subject]}))
+      .sort(sortCards);
   }
   function importData(value) {
     if(!value||value.schemaVersion!==1||!Array.isArray(value.tests)||value.tests.length>500) throw Error('範囲データ（schemaVersion: 1）のJSONファイルを選んでください。');
@@ -58,5 +75,5 @@
     value.tests.forEach(t=>{const errors=validate(t,false);if(errors.length)throw Error(t.school+'：'+errors.join(' '));if(ids.has(t.id))throw Error('同じ資料IDが重複しています。');ids.add(t.id);});
     return JSON.parse(JSON.stringify(value.tests));
   }
-  return {SUBJECTS,todayJst,yearOf,validDate,validate,scopeText,displayRange,sortCards,select,importData};
+  return {SUBJECTS,EXAM_PERIODS,todayJst,yearOf,validDate,validate,scopeText,displayRange,sortCards,examPeriod,select,importData};
 });

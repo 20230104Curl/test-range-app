@@ -5,3 +5,11 @@
 
 .toolbar .actions{flex-wrap:wrap;justify-content:flex-end}.print-dialog{width:min(1100px,96vw);max-width:96vw;max-height:96dvh}.print-panel{padding:24px;display:flex;flex-direction:column;gap:14px;max-height:94dvh}.print-panel .modal-head{margin-bottom:0}.print-panel .modal-head p{font-size:13px;color:var(--muted);margin:8px 0 0}.print-options{display:flex;flex-wrap:wrap;gap:12px}.print-options label{display:flex;flex:1;min-width:180px;flex-direction:column;gap:6px;font-size:12px;font-weight:700}.print-options select{width:100%}.print-hint,.print-summary{font-size:12px;line-height:1.7;margin:0}.print-summary{font-weight:700;color:var(--accent)}.print-preview{display:block;width:100%;height:50vh;min-height:160px;flex:1 1 auto;border:1px solid var(--line);border-radius:8px;background:#fff}.print-actions{display:flex;gap:12px;justify-content:flex-end;flex-shrink:0}@media(max-width:680px){.toolbar .actions{justify-content:flex-start}.print-panel{padding:16px;gap:10px}.print-options{gap:8px}.print-options label{min-width:125px}.print-panel .modal-head h2{font-size:18px}.print-preview{min-height:120px}.print-actions button{padding:10px 14px}}
 
+.exam-periods {
+  margin-bottom: 18px;
+}
+
+.exam-periods button[data-period="other"]:not(.active) {
+  color: var(--muted);
+}
+

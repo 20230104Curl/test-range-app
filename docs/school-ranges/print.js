@@ -30,15 +30,15 @@
     const weekday = new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo', weekday:'short'}).format(day);
     return Number(value.slice(5,7)) + '月' + Number(value.slice(8,10)) + '日（' + weekday + '）';
   }
-  function selectedRows(context, subject, mode) {
+  function selectedRows(context, subject, period) {
     const codes = subject === 'all' ? Object.keys(C.SUBJECTS) : [subject];
     return codes.flatMap(code => C.select(context.tests, {
-      grade:context.grade, subject:code, school:context.school, today:context.today, mode
+      grade:context.grade, subject:code, school:context.school, today:context.today, period
     }).map(row => ({...row, code}))).sort((a,b) => C.sortCards(a,b) || codes.indexOf(a.code)-codes.indexOf(b.code));
   }
   function writeReport(doc, context, options, rows) {
     const subjectName = options.subject === 'all' ? '５教科' : C.SUBJECTS[options.subject];
-    const period = options.mode === 'previous' ? '前回のテスト範囲' : 'これからのテスト範囲';
+    const period = C.EXAM_PERIODS[options.period];
     const schools = new Set(rows.map(row => row.test.school));
     doc.documentElement.lang = 'ja';
     doc.head.replaceChildren();
@@ -109,7 +109,11 @@
     if (C.SUBJECTS[context.subject]) subjects.push([C.SUBJECTS[context.subject] + '（表示中の教科）', context.subject]);
     subjects.push(['５教科まとめて', 'all']);
     const subject = select('教科', 'printSubject', subjects);
-    const mode = select('出力する範囲', 'printMode', [['これからのテスト範囲', 'upcoming'], ['前回のテスト範囲', 'previous']]);
+    const periods = Object.entries(C.EXAM_PERIODS)
+      .filter(([value]) => value !== 'other' || context.period === 'other' || context.tests.some(t => C.examPeriod(t) === 'other'))
+      .map(([value, label]) => [label, value]);
+    const period = select('テスト回', 'printMode', periods);
+    period.value = context.period || 'yearEnd';
     const orientation = select('用紙', 'printOrientation', [['A4縦（バインダー向け）', 'portrait'], ['A4横（掲示向け）', 'landscape']]);
     panel.append(controls);
     const instructions = el(doc, 'p', 'PDFにする場合は、印刷画面の送信先で「PDFに保存」を選択してください。', 'print-hint');
@@ -121,14 +125,14 @@
     let ready = false;
     function renderPreview() {
       if (!ready) return;
-      const options = {subject:subject.value, mode:mode.value, orientation:orientation.value};
-      const rows = selectedRows(context, options.subject, options.mode);
+      const options = {subject:subject.value, period:period.value, orientation:orientation.value};
+      const rows = selectedRows(context, options.subject, options.period);
       writeReport(frame.contentDocument, context, options, rows);
       const count = new Set(rows.map(row => row.test.school)).size;
       summary.textContent = rows.length ? count + '校・' + rows.length + '教科分を出力します。' : '該当する範囲がありません。教科・出力する範囲を変更してください。';
       print.disabled = !rows.length;
     }
-    subject.onchange = mode.onchange = orientation.onchange = renderPreview;
+    subject.onchange = period.onchange = orientation.onchange = renderPreview;
     frame.onload = () => {ready = true; renderPreview();};
     frame.srcdoc = '<!doctype html><html lang="ja"><head><meta charset="utf-8"></head><body></body></html>';
     print.disabled = true;

@@ -1,0 +1,5 @@
+{
+ "name":"mogi-staff","private":true,"scripts":{"build":"esbuild src/main.tsx --bundle --minify --charset=utf8 --jsx=automatic --legal-comments=eof --outfile=../docs/staff/main.js"},
+ "dependencies":{"react":"19.2.6","react-dom":"19.2.6","lucide-react":"1.31.0"},
+ "devDependencies":{"esbuild":"0.28.0"}
+}

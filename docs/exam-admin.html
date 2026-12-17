@@ -1,4 +1,14 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>範囲登録</title><meta name="referrer" content="no-referrer">
-<style>body{margin:0;background:#f4f7fb;color:#162942;font:16px/1.8 sans-serif}main{max-width:680px;margin:50px auto;padding:24px;background:white;border:1px solid #d5dfef;border-radius:12px}h1{font-size:22px}a{color:#174abb}</style>
-<main><h1 id="title">定期テスト模擬　範囲登録</h1><p>各教科の登録は担当者に配布された教科別の専用リンクから開いてください。</p><p>管理者は管理用リンクから各教科の公開状況を確認できます。</p><a href="ranges.html">現在の範囲表を見る</a></main>
-<script src="cloud-api.js?v=20261217-subject-v2"></script><script>fetch('/api/catalog').then(r=>r.json()).then(x=>{if(x.exam)document.getElementById('title').textContent=x.exam.title}).catch(()=>{});</script></html>
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://mogi-subject-ranges.a-yang.chatgpt.site/api/round; img-src 'self' data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>定期テスト模擬｜管理画面・教科別入力</title>
+<link rel="stylesheet" href="./staff/layout.css?v=20261217.1">
+</head>
+<body>
+<div id="root"><main><h1>定期テスト模擬　範囲登録</h1><p>管理画面を準備しています。</p><noscript>このページの利用には JavaScript が必要です。</noscript></main></div>
+<script src="./staff/main.js?v=20261217.1"></script>
+</body></html>

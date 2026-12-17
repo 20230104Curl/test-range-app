@@ -34,6 +34,7 @@ function renderGrade(grade){
   const panel=node('section',undefined,'grade-panel'),heading=node('div',undefined,'grade-heading');
   const title=node('h3',grade+'年生'),count=node('span',undefined,'count'),content=node('div',undefined,'grade-content');
   title.id='grade-'+grade;panel.setAttribute('aria-labelledby',title.id);heading.append(title,count);panel.append(heading,content);
+  if(exam.subjects[subject].published===false){content.append(node('p','教科の範囲を準備中です。','empty'));return panel;}
   const common=exam.common?.[grade]?.[subject]||[];
   if(common.length)content.append(node('p','全中学校共通：'+common.map(u=>u[1]).join('・')+' ＋ 選択'+(exam.selectionCounts?.[grade]?.[subject]||2)+'題','common'));
   const rows=data?ExecutionData.rowsFor(data,exam,grade,subject):[];

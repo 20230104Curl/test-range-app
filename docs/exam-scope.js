@@ -8,7 +8,7 @@
     const match=/^(\d{4})-([1-5])(?:$|\D)/.exec(e?.id||'');
     return Number(e?.year??match?.[1])===2026 && Number(e?.round??match?.[2])===5;
   }
-  function grades(e){return isFinal(e)?['1','2']:['1','2','3'];}
+  function grades(e){if(Array.isArray(e?.grades)&&e.grades.length)return e.grades;return isFinal(e)?['1','2']:['1','2','3'];}
   function label(e){return isFinal(e)?'2026年度 第５回 定期テスト模擬｜３学期 学年末':e.title;}
   // Keep the deployed three-slot Drive format. This administrative status is
   // never a campus choice. Do not copy or discard any third-year curriculum.
@@ -45,10 +45,10 @@
     return e;
   }
   function restrict(e){
-    if(!isFinal(e))return;
+    if(grades(e).includes('3'))return;
     for(const button of document.querySelectorAll('[data-grade="3"]'))button.remove();
     document.documentElement.classList.add('year-end');
-    e.title=label(e);
+    if(isFinal(e))e.title=label(e);
   }
   const api={isFinal,grades,minutes,label,thirdGradeState,prepareDraft,issue,forStorage,restrict};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.ExamScope=api;

@@ -1,6 +1,6 @@
 'use strict';
 window.CurrentExam=(()=>{
-  let currentId='',expired=false,checking=false,lastCheck=0,timer;
+  let currentVersion='',currentId='',expired=false,checking=false,lastCheck=0,timer;
   function expire(){
     if(expired)return;expired=true;clearInterval(timer);
     document.title='新しい回の範囲表に切り替わりました';
@@ -15,15 +15,18 @@ window.CurrentExam=(()=>{
   async function check(force=false){
     if(!currentId||expired||checking||document.hidden||(!force&&Date.now()-lastCheck<10000))return;
     checking=true;lastCheck=Date.now();
-    try{const r=await fetch('/api/catalog');const result=await r.json();if(r.ok&&result.exam?.id!==currentId)expire();}catch{}finally{checking=false;}
+    try{const r=await fetch('/api/catalog');const result=await r.json();if(r.ok&&result.exam){
+      if(result.exam.id!==currentId){if(window.rangeBusy?.())expire();else location.reload();}
+      else if(currentVersion!==result.exam.version&&!window.rangeBusy?.())location.reload();
+    }}catch{}finally{checking=false;}
   }
   async function load(){
     const r=await fetch('/api/catalog');const result=await r.json();
     if(!r.ok||!result.exam?.subjects)throw Error(result.error||'範囲表を読み込めませんでした。');
     window.ExamScope?.restrict(result.exam);
-    currentId=result.exam.id;lastCheck=Date.now();clearInterval(timer);timer=setInterval(check,60000);return result.exam;
+    currentVersion=result.exam.version;currentId=result.exam.id;lastCheck=Date.now();clearInterval(timer);timer=setInterval(check,60000);return result.exam;
   }
-  document.addEventListener('visibilitychange',()=>check());window.addEventListener('focus',()=>check());window.addEventListener('pageshow',()=>check());
+  document.addEventListener('visibilitychange',()=>check());window.addEventListener('focus',()=>check());window.addEventListener('pageshow',e=>check(e.persisted));
   window.addEventListener('storage',e=>{if(e.key==='test-range-current-id')check(true);});
   return {load,expire,check};
 })();

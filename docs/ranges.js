@@ -7,7 +7,7 @@ function fitRange(){
   const grid=document.getElementById('subjects');
   let size=16;grid.style.setProperty('--range-font',size+'px');
   const available=window.innerHeight-grid.getBoundingClientRect().top-12;
-  while(grid.getBoundingClientRect().height>available && size>6){size-=0.25;grid.style.setProperty('--range-font',size+'px');}
+  while(grid.getBoundingClientRect().height>available && size>12){size-=0.25;grid.style.setProperty('--range-font',size+'px');}
 }
 window.addEventListener('resize',()=>{if(exam)fitRange();});
 function render(){
@@ -18,6 +18,7 @@ function render(){
     for(const id of ids){
       const subject=exam.subjects[id],common=exam.common?.[grade]?.[id]||[],count=exam.selectionCounts?.[grade]?.[id]||2;
       const section=make('section'),heading=make('h2',subject.name);
+      if(subject.published===false){heading.append(make('span',subject.minutes+'分'));section.append(heading,make('p','準備中','waiting'));column.append(section);continue;}
       heading.append(make('span',(common.length?'共通＋':'')+count+'題選択'));section.append(heading);
       const table=make('table');table.setAttribute('aria-label',grade+'年生 '+subject.name+'の範囲');
       const head=make('thead'),tr=make('tr');for(const title of ['記号','単元・ページ']){const th=make('th',title);th.scope='col';tr.append(th);}head.append(tr);table.append(head);

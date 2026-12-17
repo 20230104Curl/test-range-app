@@ -1,23 +1,33 @@
-// Adapt the existing UI API to the shared Drive backend.
+// Preserve campus credentials in the existing login service. Read current
+// curriculum and current-round selections from the subject publication API.
 (() => {
-  const originalFetch = window.fetch.bind(window);
-  const sessions = new Map();
-  window.fetch = async (input, options = {}) => {
-    if (typeof input !== 'string' || !input.startsWith('/api/')) return originalFetch(input, options);
-    if (!window.RANGE_API_URL) throw Error('公開用の保存先が未設定です。');
-    const url = new URL(input, location.origin);
-    const data = options.body ? JSON.parse(options.body) : Object.fromEntries(url.searchParams);
-    data.action = url.pathname.slice(5);
-    data.token = sessions.get(data.campus) || '';
-    const response = await originalFetch(window.RANGE_API_URL, {
-      method: 'POST', headers: {'Content-Type':'text/plain;charset=utf-8'},
-      body: JSON.stringify(data), redirect: 'follow', credentials: 'omit'
-    });
-    if (!response.ok) throw Error('保存先に接続できませんでした。');
-    const result = await response.json();
-    if (result.token) { sessions.set(data.campus, result.token); delete result.token; }
-    if (result.status === 403) sessions.delete(data.campus);
-    if (result.code === 'EXAM_CHANGED') window.CurrentExam?.expire();
-    return new Response(JSON.stringify(result), {status:result.status || 200, headers:{'Content-Type':'application/json'}});
-  };
+ const send=window.fetch.bind(window),sessions=new Map();
+ const url='https://mogi-subject-ranges.a-yang.chatgpt.site/api/round';
+ let catalog;
+ window.fetch=async(input,options={})=>{
+   if(typeof input!=='string'||!input.startsWith('/api/'))return send(input,options);
+   const path=new URL(input,location.origin);
+   const action=path.pathname.slice(5),account=['login','password'].includes(action);
+   const body=options.body?JSON.parse(options.body):Object.fromEntries(path.searchParams);
+   body.action=action;
+   const session=sessions.get(body.campus);
+   if(['save','save-ranges','password'].includes(action))body.token=session||'';
+   if(action==='save-ranges')body.versions=catalog?.versions;
+   if(action==='save')body.data={schools:body.data.schools};
+   const res=await send(account?window.RANGE_API_URL:url,{
+      method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),
+      cache:'no-store',credentials:'omit',redirect:'follow',referrerPolicy:'no-referrer'
+   });
+   const result=await res.json();
+   if(action==='catalog'&&result.exam&&!catalog)catalog=result.exam;
+   if(result.token&&account){sessions.set(body.campus,result.token);delete result.token;}
+   if(result.status===403)sessions.delete(body.campus);
+   if(action==='state')result.canEdit=Boolean(session);
+   if(result.code==='EXAM_CHANGED')window.CurrentExam?.expire();
+   if(action==='state'&&catalog&&result.examVersion&&result.examVersion!==catalog.version){
+     if(!window.rangeBusy?.())location.reload();
+     throw Error('新しい範囲が公開されました。再読み込みしてください。');
+   }
+   return new Response(JSON.stringify(result),{status:result.status||res.status,headers:{'Content-Type':'application/json'}});
+ };
 })();

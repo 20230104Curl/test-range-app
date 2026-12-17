@@ -12,7 +12,7 @@ window.TeacherInput={create(options){
   const common=(id,g)=>exam.common[g]?.[id]||[];
   const pageLabel=u=>u[4]||[u[2],u[3]?'P'+u[3]:''].filter(Boolean).join('　');
   function raw(sid,g,id){const records=options.getData().records;return records[sid+':'+g+(id==='social'?'':':'+id)]||(id==='social'?records[sid+':'+g+':social']:null)||null;}
-  function valid(id,r,g){return !!r&&Array.isArray(r.codes)&&new Set(r.codes).size===r.codes.length&&r.codes.every(c=>exam.subjects[id].units[g].some(u=>u[0]===c))&&(r.kind==='alternate'?r.codes.length<count(id,g)&&typeof r.text==='string'&&r.text.trim().length>0&&r.text.length<=500:r.codes.length===count(id,g));}
+  function valid(id,r,g){return exam.subjects[id].published!==false&&!!r&&Array.isArray(r.codes)&&new Set(r.codes).size===r.codes.length&&r.codes.every(c=>exam.subjects[id].units[g].some(u=>u[0]===c))&&(r.kind==='alternate'?r.codes.length<count(id,g)&&typeof r.text==='string'&&r.text.trim().length>0&&r.text.length<=500:r.codes.length===count(id,g));}
   function workspace(sid,g){
     const key=sid+':'+g;
     if(!workspaces.has(key))workspaces.set(key,{school:sid,grade:g,drafts:Object.fromEntries(order.map(id=>[id,draftFrom(raw(sid,g,id))])),base:Object.fromEntries(order.map(id=>[id,copy(raw(sid,g,id))])),messages:{},conflicts:new Set(),batchMessage:''});
@@ -54,12 +54,12 @@ window.TeacherInput={create(options){
       const save=row.querySelector('.save-subject'),status=row.querySelector('.subject-state'),message=w.messages[id];
       save.disabled=!options.isReady()||busy||!valid(id,w.drafts[id],w.grade)||w.conflicts.has(id);
       status.className='subject-state '+(w.conflicts.has(id)||message?.error?'save-error':dirty(w,id)?'save-pending':valid(id,w.base[id],w.grade)?'save-success':'');
-      status.textContent=w.conflicts.has(id)?'他の先生が更新しました。最新内容を確認してください。':message?.text||(dirty(w,id)?'未保存':valid(id,w.base[id],w.grade)?'✓ 保存済み':'未決定');
+      status.textContent=exam.subjects[id].published===false?'準備中':w.conflicts.has(id)?'他の先生が更新しました。最新内容を確認してください。':message?.text||(dirty(w,id)?'未保存':valid(id,w.base[id],w.grade)?'✓ 保存済み':'未決定');
     }
     const saveAll=root.querySelector('#save'),state=root.querySelector('#save-state');
     if(layout==='school'&&school&&saveAll&&state){
       const w=workspace(school,grade),complete=order.filter(id=>valid(id,w.drafts[id],grade)).length,changed=order.some(id=>dirty(w,id));
-      saveAll.disabled=!options.isReady()||busy||complete!==5||w.conflicts.size>0;
+      saveAll.disabled=!options.isReady()||busy||complete!==5||!changed||w.conflicts.size>0;
       state.className='state '+(changed?'save-pending':complete===5?'save-success':'');
       state.textContent=busy?'保存中…':w.batchMessage||(changed?'未保存の変更があります（'+complete+'／５教科 入力済み）':complete===5?'✓ 保存済み':complete+'／５教科 入力済み。教科ごとに保存できます。');
     }
@@ -79,7 +79,7 @@ window.TeacherInput={create(options){
       b.disabled=busy||(!selected&&d.codes.length>=(d.kind==='alternate'?count(id,w.grade)-1:count(id,w.grade)));b.onclick=()=>toggleCode(w,id,u[0]);choices.append(b);
     });
     const inputId=bySubject?'alternate-row-'+index:'alternate-'+id;
-    const alt=node('button','symbol-button alternate-button','別版');alt.type='button';alt.disabled=busy;alt.setAttribute('aria-pressed',String(d.kind==='alternate'));alt.setAttribute('aria-label',(bySubject?context:info.name)+' 別版');alt.onclick=()=>toggleAlternate(w,id,inputId);choices.append(alt);row.append(choices);
+    const alt=node('button','symbol-button alternate-button','別版');alt.type='button';alt.disabled=busy;alt.setAttribute('aria-pressed',String(d.kind==='alternate'));alt.setAttribute('aria-label',(bySubject?context:info.name)+' 別版');alt.onclick=()=>toggleAlternate(w,id,inputId);if(info.published===false)choices.append(node('span','state','教科担当者の確定後に選択できます。'));else choices.append(alt);row.append(choices);
     if(d.kind==='alternate'){
       const field=node('div','alternate-field'),label=node('label','label',(bySubject?context:info.name)+'・別版の内容'),input=node('textarea');
       input.id=inputId;label.htmlFor=inputId;input.rows=2;input.maxLength=500;input.disabled=busy;input.placeholder='別版の範囲を入力（２単元とも別版の場合は、この枠に両方入力）';input.value=d.text;

@@ -13,3 +13,7 @@ fetch('campuses.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return
 
 function setPurpose(next){purpose=next;for(const p of ['student','teacher'])$('purpose-'+p).setAttribute('aria-pressed',String(p===purpose));$('teacher-help').hidden=purpose!=='teacher';$('purpose-guide').textContent=purpose==='teacher'?'校舎ごとに、使う画面を選んでください。':'校舎の「中学校別」を開き、学年・中学校を選んでください。';render();}
 $('purpose-student').onclick=()=>setPurpose('student');$('purpose-teacher').onclick=()=>setPurpose('teacher');
+function currentTitle(){
+ fetch('/api/catalog').then(r=>r.json()).then(x=>{if(x.exam)document.querySelector('.catalog-link span').textContent=x.exam.title;}).catch(()=>{});
+}
+currentTitle();window.addEventListener('focus',currentTitle);

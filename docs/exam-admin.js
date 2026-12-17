@@ -2,6 +2,62 @@
 const $=id=>document.getElementById(id),M=ExamModel,campus='chikusa-honbu';
 let active,draft,revision=0,activeRevision=0,grade='1',subject='english',changed=false,busy=false,finished=false;
 const pending={};
+let publicExam;
+function pairIssue(g,id){
+  const count=draft.selectionCounts?.[g]?.[id]??2, required=draft.common?.[g]?.[id]?.length||0;
+  return ExamScope.isFinal(draft)&&count+required!==2?'学年末は共通単元を含めて２単元です。選択数と共通単元を確認してください。':'';
+}
+function panelErrors(g,id){
+  const errors=M.panelErrors(draft,g,id);
+  if(pairIssue(g,id))errors.push(pairIssue(g,id));
+  return errors;
+}
+function draftErrors(){
+  if(ExamScope.issue(draft))return [ExamScope.issue(draft)];
+  const errors=M.errors(ExamScope.forStorage(draft));
+  for(const g of ExamScope.grades(draft))for(const id of M.ids)if(pairIssue(g,id))errors.push(pairIssue(g,id));
+  return errors;
+}
+function pageText(u){return u[4]||[u[2],u[3]?'P'+u[3]:''].filter(Boolean).join('　');}
+function allRows(e,g,id){return [...(e.common?.[g]?.[id]||[]),...(e.subjects[id].units[g]||[])];}
+function showReference(){
+  const ref=active.subjects?active:(publicExam?.id===active.id?publicExam:null);
+  const rows=ref&&ExamScope.grades(ref).includes(grade)?allRows(ref,grade,subject):[];
+  $('last-exam').hidden=!rows.length;
+  $('last-label').textContent='公開中の範囲を参照　'+grade+'年 '+M.names[subject]+'（'+rows.length+'単元）';
+  const table=node('table');
+  for(const u of rows){
+    const tr=node('tr');tr.append(node('th',u[0]),node('td',u[1]),node('td',pageText(u)));table.append(tr);
+  }
+  $('last-content').replaceChildren(node('p',active.title,'hint'),table);
+}
+function preview(){
+  if(hasPending()){message('save-status','貼り付けた内容を取り込んでから確認してください。',true);$('save-status').scrollIntoView();return;}
+  const pages=$('preview-pages');pages.replaceChildren();
+  for(const g of ExamScope.grades(draft)){
+    const page=node('section',undefined,'draft-page'),cols=node('div',undefined,'subject-columns');
+    const name=ExamScope.isFinal(draft)?ExamScope.label(draft):M.title(draft);
+    page.append(node('h3','中'+g+'　'+name+'　［下書き］'));
+    for(const id of M.ids){
+      const section=node('section'),h=node('h4',M.names[id]+(ExamScope.isFinal(draft)?' '+ExamScope.minutes[id]+'分':''));
+      const common=draft.common?.[g]?.[id]?.length||0;
+      h.append(node('small',(common?'共通＋':'')+(draft.selectionCounts?.[g]?.[id]??2)+'題選択'));section.append(h);
+      if(panelErrors(g,id).length)section.append(node('p','未完了','error'));
+      for(const u of allRows(draft,g,id)){
+        const line=node('p');line.append(node('b',u[0]+'　'),document.createTextNode(u[1]||'（単元名未入力）'));
+        if(pageText(u))line.append(node('span',pageText(u),'pages'));
+        section.append(line);
+      }
+      cols.append(section);
+    }
+    page.append(cols);pages.append(page);
+  }
+  $('preview-dialog').showModal();
+}
+$('preview').onclick=preview;
+$('close-preview').onclick=()=>$('preview-dialog').close();
+$('print-preview').onclick=()=>window.print();
+
 function node(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
 function message(id,text,error=false){$(id).textContent=text;$(id).className='status '+(error?'error':'success');}
 async function api(action,payload={}){const r=await fetch('/api/'+action,{method:'POST',body:JSON.stringify({campus,...payload})});const result=await r.json();if(!r.ok)throw Error(result.error||'処理できませんでした。');return result;}
@@ -15,11 +71,17 @@ function hasPending(){return Object.values(pending).some(text=>text.trim());}
 function updateProgress(){
   if(!draft)return;
   let complete=0;const table=$('progress-table'),head=node('tr');head.append(node('th','学年'));M.ids.forEach(id=>head.append(node('th',M.names[id])));table.replaceChildren(head);
-  for(const g of M.grades){const row=node('tr');row.append(node('th',g+'年'));for(const id of M.ids){const ok=!M.panelErrors(draft,g,id).length;if(ok)complete++;const cell=node('td'),b=node('button',ok?'入力済み':'未完了',ok?'complete':'');b.setAttribute('aria-label',g+'年 '+M.names[id]+' '+(ok?'入力済み':'未完了'));b.setAttribute('aria-pressed',String(g===grade&&id===subject));b.disabled=busy;b.onclick=()=>{grade=g;subject=id;renderPanel();};cell.append(b);row.append(cell);}table.append(row);}
-  $('progress').textContent=complete+' / 15 教科 入力済み';
+  for(const g of ExamScope.grades(draft)){const row=node('tr');row.append(node('th',g+'年'));for(const id of M.ids){const ok=!panelErrors(g,id).length;if(ok)complete++;const cell=node('td'),b=node('button',ok?'入力済み':'未完了',ok?'complete':'');b.setAttribute('aria-label',g+'年 '+M.names[id]+' '+(ok?'入力済み':'未完了'));b.setAttribute('aria-pressed',String(g===grade&&id===subject));b.disabled=busy;b.onclick=()=>{grade=g;subject=id;renderPanel();};cell.append(b);row.append(cell);}table.append(row);}
+  $('progress').textContent=complete+' / '+(ExamScope.grades(draft).length*M.ids.length)+' 枠 入力済み';
+  const problem=pairIssue(grade,subject);
+  $('panel-title').textContent=grade+'年生 '+M.names[subject]+(ExamScope.isFinal(draft)?'　'+ExamScope.minutes[subject]+'分':'');
+  $('selection-count').setCustomValidity(problem);
+  $('selection-count').parentElement.title=problem;
+  $('pair-warning').textContent=problem;
   const current=M.metadata(active),past=draft.year*5+draft.round<=current.year*5+current.round;
-  $('publish').disabled=busy||finished||past||M.errors(draft).length>0||hasPending();
+  $('publish').disabled=busy||finished||past||draftErrors().length>0||hasPending();
   const targetWarning='公開中の回より後の年度・回を指定してください。';
+  $('save').disabled=busy||finished||!!ExamScope.issue(draft);
   if(!busy&&!finished){if(past)message('publish-status',targetWarning,true);else if($('publish-status').textContent===targetWarning)message('publish-status','');}
 }
 function renderRows(){
@@ -37,6 +99,14 @@ function renderRows(){
   });
 }
 function renderPanel(){
+  const final=ExamScope.isFinal(draft);
+  if(!ExamScope.grades(draft).includes(grade))grade='1';
+  document.querySelector('[data-grade="3"]').hidden=final;
+  $('draft-name').textContent=final?'2026年度 第５回　３学期 学年末':'登録する模試';
+  $('draft-summary').textContent=ExamScope.issue(draft)||(final?'中１・中２の５教科　｜　１単元50点 × ２単元　｜　英数30分・理社20分・国語25分':'対象は中１〜中３の５教科です。');
+  $('draft-summary').className=ExamScope.issue(draft)?'status error':'hint';
+  $('required-panels').textContent=final?'中１・中２の５教科（計10枠）':'３学年の５教科（計15枠）';
+  showReference();
   document.querySelectorAll('[data-grade]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.grade===grade)));
   document.querySelectorAll('[data-subject]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.subject===subject)));
   $('panel-title').textContent=grade+'年生 '+M.names[subject];$('selection-count').value=draft.selectionCounts[grade]?.[subject]??2;
@@ -44,7 +114,8 @@ function renderPanel(){
 }
 document.querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>{grade=b.dataset.grade;renderPanel();});
 $('subjects').replaceChildren(...M.ids.map(id=>{const b=node('button',M.names[id]);b.dataset.subject=id;b.onclick=()=>{subject=id;renderPanel();};return b;}));
-$('year').oninput=()=>{draft.year=Number($('year').value);mark();};$('round').onchange=()=>{draft.round=Number($('round').value);mark();};
+$('year').oninput=()=>{draft.year=Number($('year').value);mark();renderPanel();};
+$('round').onchange=()=>{draft.round=Number($('round').value);mark();renderPanel();};
 $('selection-count').onchange=()=>{draft.selectionCounts[grade]??={};draft.selectionCounts[grade][subject]=Number($('selection-count').value);mark();};
 $('paste').oninput=()=>{pending[panelKey()]=$('paste').value;updateProgress();message('panel-status','貼り付けた内容は「この教科に取り込む」で反映してください。');};
 $('import').onclick=async()=>{
@@ -59,13 +130,13 @@ $('add-unit').onclick=()=>{const code='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').fin
 $('add-common').onclick=()=>{if(common().length>=10){message('panel-status','共通単元は10件までです。',true);return;}common().push(['共通','','','','']);mark();renderRows();};
 async function saveDraft(){
   if(hasPending())throw Error('貼り付けた内容を取り込んでから保存してください。');
-  const r=await api('exam-save',{activeId:active.id,activeRevision,revision,draft});revision=r.revision;changed=false;
+  const r=await api('exam-save',{activeId:active.id,activeRevision,revision,draft:ExamScope.forStorage(draft)});revision=r.revision;changed=false;
   message('save-status','✓ 下書き保存完了（'+new Date().toLocaleTimeString('ja-JP')+'）');
 }
 $('save').onclick=async()=>{if(busy)return;setBusy(true);message('save-status','保存中…');try{await saveDraft();}catch(e){message('save-status',e.message,true);}finally{setBusy(false);}};
 $('publish').onclick=async()=>{
-  const errors=M.errors(draft);if(busy||finished||errors.length||hasPending())return;
-  if(!await confirmChange(M.title(draft)+'に全校舎を切り替えます。前回分は表示されなくなり、各校舎の選択単元は未決定になります。','全校舎を切り替える'))return;
+  const errors=draftErrors();if(busy||finished||errors.length||hasPending())return;
+  if(!await confirmChange((ExamScope.isFinal(draft)?ExamScope.label(draft)+'（中１・中２のみ）':M.title(draft))+'に全校舎を切り替えます。前回分は表示されなくなり、各校舎の選択単元は未決定になります。','全校舎を切り替える'))return;
   setBusy(true);message('publish-status','切り替え中…');
   try{
     if(changed||revision===0)await saveDraft();
@@ -81,10 +152,16 @@ $('login-form').onsubmit=async e=>{
   e.preventDefault();$('login-button').disabled=true;message('login-status','読み込み中…');
   try{
     await api('login',{pin:$('pin').value});$('pin').value='';
-    const result=await api('exam-draft');active=result.active;activeRevision=result.activeRevision;draft=result.draft;revision=result.revision;
+    const result=await api('exam-draft');active=result.active;activeRevision=result.activeRevision;const raw=result.draft||M.blank(active);draft=ExamScope.prepareDraft(raw);revision=result.revision;
+    if(revision&&ExamScope.isFinal(draft)&&ExamScope.thirdGradeState(raw)==='empty')changed=true;
+    $('next-note').hidden=true;
     $('active-title').textContent='公開中：'+active.title;$('year').value=draft.year;$('round').value=draft.round;
     $('login').hidden=true;$('editor').hidden=false;renderPanel();message('save-status',revision?'保存済みの下書きを開きました。':'次の回の範囲を入力してください。');
   }catch(e){message('login-status',e.message,true);}finally{$('pin').value='';$('login-button').disabled=false;}
 };
 window.addEventListener('beforeunload',e=>{if(changed||hasPending()){e.preventDefault();e.returnValue='';}});
-api('catalog').then(r=>{$('active-title').textContent='公開中：'+r.exam.title;}).catch(()=>{$('active-title').textContent='公開中の範囲を取得できませんでした。';});
+api('catalog').then(r=>{
+  publicExam=r.exam;
+  if(draft){showReference();return;}
+  $('next-note').hidden=!!draft||!ExamScope.isFinal(M.blank(r.exam));
+  $('active-title').textContent='公開中：'+r.exam.title;}).catch(()=>{$('active-title').textContent='公開中の範囲を取得できませんでした。';});

@@ -20,6 +20,7 @@ window.CurrentExam=(()=>{
   async function load(){
     const r=await fetch('/api/catalog');const result=await r.json();
     if(!r.ok||!result.exam?.subjects)throw Error(result.error||'範囲表を読み込めませんでした。');
+    window.ExamScope?.restrict(result.exam);
     currentId=result.exam.id;lastCheck=Date.now();clearInterval(timer);timer=setInterval(check,60000);return result.exam;
   }
   document.addEventListener('visibilitychange',()=>check());window.addEventListener('focus',()=>check());window.addEventListener('pageshow',()=>check());

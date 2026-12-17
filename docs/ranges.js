@@ -36,6 +36,9 @@ document.querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>{grade=b.data
 async function init(){
   try{
     exam=await CurrentExam.load();
+    if(!ExamScope.grades(exam).includes(grade)){
+      grade='1';params.set('grade',grade);history.replaceState(null,'','?'+params);
+    }
     document.getElementById('exam-title').textContent=exam.title;document.title=exam.title+'｜範囲表一覧';render();document.getElementById('status').textContent='';
     const campus=params.get('campus');if(campus){const back=document.getElementById('back');back.href='index.html?'+new URLSearchParams({campus,view:'student'});back.textContent='中学校別へ';}
   }catch{document.getElementById('status').textContent='範囲表を読み込めませんでした。画面を再読み込みしてください。';}

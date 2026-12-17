@@ -25,7 +25,9 @@ document.fonts.ready.then(scheduleFit);
 function render(){
   document.querySelectorAll('[data-subject]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.subject===subject)));
   $('list-title').textContent=exam.subjects[subject].name+'の選択単元';
-  $('grades').replaceChildren(...['1','2','3'].map(renderGrade));
+  const grades=ExamScope.grades(exam);
+  $('grades').style.gridTemplateColumns='repeat('+grades.length+', minmax(0, 1fr))';
+  $('grades').replaceChildren(...grades.map(renderGrade));
   scheduleFit();
 }
 function renderGrade(grade){
